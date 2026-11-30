@@ -21,7 +21,7 @@ def upgrade():
         "notification_preferences",
         sa.Column("user_id", sa.Integer(), nullable=False),
         sa.Column("category", sa.String(length=20), nullable=False),
-        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("1")),
+        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.CheckConstraint(f"category IN {CATEGORIES}", name="ck_notification_preferences_category"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("user_id", "category"),

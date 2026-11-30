@@ -83,6 +83,7 @@ class SmtpBackend(EmailBackend):
         self.username = config.get("MAIL_USERNAME")
         self.password = config.get("MAIL_PASSWORD")
         self.use_tls = bool(config.get("MAIL_USE_TLS", True))
+        self.use_ssl = bool(config.get("MAIL_USE_SSL", False))
         self.sender = config.get("MAIL_DEFAULT_SENDER")
         self.timeout = int(config.get("MAIL_TIMEOUT", 10))
         if not self.server or not self.sender:
@@ -94,8 +95,9 @@ class SmtpBackend(EmailBackend):
         mime["To"] = message.to
         mime["Subject"] = message.subject
         mime.set_content(message.body)
-        with smtplib.SMTP(self.server, self.port, timeout=self.timeout) as client:
-            if self.use_tls:
+        smtp_cls = smtplib.SMTP_SSL if self.use_ssl else smtplib.SMTP
+        with smtp_cls(self.server, self.port, timeout=self.timeout) as client:
+            if self.use_tls and not self.use_ssl:
                 client.starttls()
             if self.username:
                 client.login(self.username, self.password or "")

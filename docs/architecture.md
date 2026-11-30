@@ -15,7 +15,7 @@ defended or changed deliberately rather than by guesswork.
 | Templates | Jinja2 | Server-rendered HTML works without JavaScript, is indexable, and keeps forms simple |
 | ORM | SQLAlchemy 2 via Flask-SQLAlchemy | Typed models, relationships, and one query API for SQLite and MySQL |
 | Migrations | Alembic via Flask-Migrate | The schema has a versioned history instead of being recreated by hand |
-| Database | SQLite for development, MySQL 8 for deployment | Zero setup locally; a real server database anywhere else |
+| Database | SQLite for development, PostgreSQL or MySQL 8 for deployment | Zero setup locally; hosted server databases for production and Vercel |
 | Forms and CSRF | Flask-WTF / WTForms | Validation and CSRF protection in one place |
 | Sessions | Flask-Login (signed cookie) | Standard session handling, `current_user`, and role checks |
 | Passwords | Werkzeug `scrypt` hashes | Slow, salted, and built into Werkzeug - no native build step |
@@ -236,7 +236,7 @@ Limitations to state honestly in a defence:
   counters. A production deployment should move this to Redis or a database table.
 - `request.remote_addr` is the direct client unless `TRUSTED_PROXY_COUNT` is set. A proxy
   deployment must set it, or the rate limiter sees one address for every user.
-- File uploads are stored on local disk. Production should use object storage.
+- File uploads support pluggable storage (`app/services/storage.py`): `local` disk for development, `database` (`uploaded_files` table) for stateless serverless deploys, and `vercel_blob` when `BLOB_READ_WRITE_TOKEN` is configured.
 - Escrow is simulated. A live provider must add authorisation, callbacks, reconciliation and
   refund handling; the interface is ready for it but the provider is not.
 

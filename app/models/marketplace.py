@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 
 from flask_login import UserMixin
+from sqlalchemy.dialects import mysql as mysql_dialect
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db, login_manager
@@ -218,8 +219,8 @@ class NotificationPreference(db.Model):
     CHANNELS = ("in_app", "email")
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     category = db.Column(db.String(20), primary_key=True)
-    enabled = db.Column(db.Boolean, nullable=False, default=True)
-    email_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default="1")
+    enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    email_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     user = db.relationship("User")
     __table_args__ = (
         db.CheckConstraint(
@@ -310,6 +311,21 @@ class Transaction(TimestampMixin, db.Model):
         ),
         db.CheckConstraint("payer_id != payee_id", name="ck_transactions_distinct_members"),
         db.CheckConstraint("kind IN ('manual', 'escrow')", name="ck_transactions_kind"),
+    )
+
+
+class UploadedFile(TimestampMixin, db.Model):
+    """Uploaded images persisted in database or object storage for stateless hosts."""
+
+    __tablename__ = "uploaded_files"
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(255), nullable=False, unique=True, index=True)
+    content_type = db.Column(db.String(100), nullable=False)
+    size_bytes = db.Column(db.Integer, nullable=False)
+    data = db.Column(db.LargeBinary().with_variant(mysql_dialect.MEDIUMBLOB(), "mysql"), nullable=True)
+    external_url = db.Column(db.String(500), nullable=True)
+    __table_args__ = (
+        db.CheckConstraint("size_bytes >= 0", name="ck_uploaded_files_size_nonnegative"),
     )
 
 

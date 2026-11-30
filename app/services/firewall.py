@@ -217,7 +217,7 @@ def screen_request():
         if length and request.mimetype not in ALLOWED_CONTENT_TYPES:
             return _block("unsupported_content_type", 415)
 
-    if path.startswith(("/static/", "/uploads/", "/health")):
+    if path.startswith(("/static/", "/uploads/", "/health")) or path == "/favicon.ico":
         return None
 
     limiter = current_app.extensions["rate_limiter"]

@@ -1,41 +1,21 @@
 """Role-specific account dashboards and moderation actions."""
 from datetime import datetime, timezone
 from functools import wraps
-from pathlib import Path
-from uuid import uuid4
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload, selectinload
-from werkzeug.utils import secure_filename
 
 from app.extensions import db
 from app.forms import PortfolioForm, ProfileForm, ReportForm
 from app.services import notifications as notifications_service
+from app.services.storage import remove_uploaded_file, store_image
 from app.models import (FreelancerSkill, Job, JobApplication, Message, Notification,
                         Portfolio, Project, Report, Skill, Transaction, User)
 
 dashboard_bp = Blueprint("dashboard", __name__)
-
-
-def store_image(upload):
-    extension = Path(upload.filename).suffix.lower()
-    stored_name = secure_filename(f"{uuid4().hex}{extension}")
-    upload_folder = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
-    upload_folder.mkdir(parents=True, exist_ok=True)
-    upload.save(upload_folder / stored_name)
-    return stored_name
-
-
-def remove_uploaded_file(filename):
-    if not filename:
-        return
-    upload_folder = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
-    candidate = (upload_folder / filename).resolve()
-    if candidate.parent == upload_folder and candidate.is_file():
-        candidate.unlink()
 
 
 def roles_required(*roles):
@@ -121,12 +101,12 @@ def profile():
     else:
         profile = None
     if form.validate_on_submit():
-        current_user.full_name = form.full_name.data.strip()
-        current_user.location = form.location.data.strip() or None
+        current_user.full_name = (form.full_name.data or "").strip()
+        current_user.location = (form.location.data or "").strip() or None
         if current_user.role == "freelancer":
-            profile.headline = form.headline.data.strip() or None
-            profile.bio = form.bio.data.strip() or None
-            profile.university = form.university.data.strip() or None
+            profile.headline = (form.headline.data or "").strip() or None
+            profile.bio = (form.bio.data or "").strip() or None
+            profile.university = (form.university.data or "").strip() or None
             profile.hourly_rate = form.hourly_rate.data
             requested_skills = list(dict.fromkeys(name.strip() for name in (form.skills.data or "").split(",") if name.strip()))[:20]
             profile.skills.clear()
@@ -144,9 +124,9 @@ def profile():
             new_image = store_image(upload)
             profile.profile_image = new_image
         if current_user.role == "client":
-            profile.organization_name = form.organization_name.data.strip() or None
-            profile.website = form.website.data.strip() or None
-            profile.description = form.bio.data.strip() or None
+            profile.organization_name = (form.organization_name.data or "").strip() or None
+            profile.website = (form.website.data or "").strip() or None
+            profile.description = (form.bio.data or "").strip() or None
         try:
             db.session.commit()
         except SQLAlchemyError:
@@ -169,7 +149,7 @@ def portfolio_new():
     if form.validate_on_submit():
         upload = form.image.data
         image_path = store_image(upload) if upload and upload.filename else None
-        item = Portfolio(freelancer_id=current_user.freelancer_profile.id, title=form.title.data.strip(), description=form.description.data.strip() or None, project_url=form.project_url.data.strip() or None, image_path=image_path)
+        item = Portfolio(freelancer_id=current_user.freelancer_profile.id, title=(form.title.data or "").strip(), description=(form.description.data or "").strip() or None, project_url=(form.project_url.data or "").strip() or None, image_path=image_path)
         db.session.add(item)
         try:
             db.session.commit()

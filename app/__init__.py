@@ -1,5 +1,6 @@
 """SkillLink application factory."""
 import os
+import tempfile
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from flask.cli import with_appcontext
@@ -14,12 +15,22 @@ from app.extensions import csrf, db, login_manager, migrate
 
 
 def create_app(config_object=None, config_overrides=None):
-    app = Flask(__name__, instance_relative_config=True)
+    instance_path = os.path.join(tempfile.gettempdir(), "skilllink-instance") if os.environ.get("VERCEL") else None
+    app = Flask(__name__, instance_relative_config=True, instance_path=instance_path)
     if config_object is None:
-        config_object = ProductionConfig if os.environ.get("APP_ENV", "development").lower() == "production" else DevelopmentConfig
+        app_env = os.environ.get("APP_ENV", "").strip().lower()
+        if app_env == "production" or (not app_env and os.environ.get("VERCEL")):
+            config_object = ProductionConfig
+        else:
+            config_object = DevelopmentConfig
     app.config.from_object(config_object)
     if config_overrides:
         app.config.update(config_overrides)
+    if app.config.get("SQLALCHEMY_DATABASE_URI", "").startswith("sqlite:"):
+        engine_opts = dict(app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {})
+        engine_opts.pop("poolclass", None)
+        engine_opts.pop("pool_recycle", None)
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_opts
     is_production = isinstance(config_object, type) and issubclass(config_object, ProductionConfig)
     if is_production:
         secret = app.config.get("SECRET_KEY", "")
@@ -41,7 +52,11 @@ def create_app(config_object=None, config_overrides=None):
             app.logger.warning(
                 "Production is using the console mail backend; queued email is written to the log, not delivered."
             )
-    os.makedirs(app.instance_path, exist_ok=True)
+    try:
+        os.makedirs(app.instance_path, exist_ok=True)
+    except OSError:
+        if not os.environ.get("VERCEL"):
+            raise
     proxy_count = app.config.get("TRUSTED_PROXY_COUNT", 0)
     if proxy_count:
         from werkzeug.middleware.proxy_fix import ProxyFix
@@ -52,7 +67,8 @@ def create_app(config_object=None, config_overrides=None):
     elif not os.path.isabs(upload_folder):
         upload_folder = os.path.abspath(upload_folder)
     app.config["UPLOAD_FOLDER"] = upload_folder
-    os.makedirs(upload_folder, exist_ok=True)
+    if app.config.get("UPLOAD_BACKEND", "local") == "local":
+        os.makedirs(upload_folder, exist_ok=True)
 
     from app.security import LoginThrottle
     app.extensions["login_throttle"] = LoginThrottle(
@@ -166,7 +182,12 @@ def create_app(config_object=None, config_overrides=None):
 
     @app.get("/uploads/<path:filename>")
     def uploaded_file(filename):
-        return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+        from app.services.storage import serve_uploaded_file
+        return serve_uploaded_file(filename)
+
+    @app.get("/favicon.ico")
+    def favicon():
+        return send_from_directory(app.static_folder, "favicon.svg", mimetype="image/svg+xml")
 
     @app.errorhandler(403)
     def forbidden(_error):
@@ -193,7 +214,7 @@ def create_app(config_object=None, config_overrides=None):
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; "
-            "img-src 'self' data:; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
+            "img-src 'self' data: https://*.public.blob.vercel-storage.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
             "script-src 'self' https://cdn.jsdelivr.net",
         )

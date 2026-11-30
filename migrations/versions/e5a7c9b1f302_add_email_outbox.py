@@ -16,7 +16,7 @@ depends_on = None
 
 def upgrade():
     with op.batch_alter_table("notification_preferences") as batch_op:
-        batch_op.add_column(sa.Column("email_enabled", sa.Boolean(), nullable=False, server_default=sa.text("1")))
+        batch_op.add_column(sa.Column("email_enabled", sa.Boolean(), nullable=False, server_default=sa.true()))
 
     op.create_table(
         "email_outbox",

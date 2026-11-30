@@ -1,15 +1,51 @@
 # Deploying SkillLink
 
 This guide takes the application from a local checkout to a working HTTPS deployment
-backed by MySQL 8. Every step was exercised on a real MySQL 8.0.46 instance while
-building the project, including a full migrate → use → downgrade → re-migrate cycle.
+on **Vercel** (backed by PostgreSQL such as Neon, Supabase, or Vercel Postgres) or on
+a traditional server backed by MySQL 8.
+
+## Deploying live on Vercel
+
+SkillLink ships with a serverless entrypoint ([api/index.py](../api/index.py)),
+routing configuration ([vercel.json](../vercel.json)), and a build helper
+([scripts/vercel_build.py](../scripts/vercel_build.py)).
+
+1. **Provision a database**: Create a PostgreSQL database (Neon, Supabase, or Vercel
+   Marketplace Postgres) or hosted MySQL 8 database. Note that SQLite is refused in
+   production because Vercel functions are stateless and read-only outside `/tmp`.
+2. **Set Vercel environment variables** (Project Settings → Environment Variables):
+
+   | Variable | Value |
+   |---|---|
+   | `APP_ENV` | `production` |
+   | `SECRET_KEY` | 32+ random characters (`python -c "import secrets; print(secrets.token_hex(32))"`) |
+   | `DATABASE_URL` (or `POSTGRES_URL`) | PostgreSQL or MySQL connection string |
+   | `SESSION_COOKIE_SECURE` | `true` |
+   | `MAIL_BACKEND` | `smtp` (recommended) or `console` |
+   | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER` | SMTP credentials when `MAIL_BACKEND=smtp` |
+   | `BLOB_READ_WRITE_TOKEN` | Optional: stores uploaded images in Vercel Blob; if unset on Vercel, images persist in the `uploaded_files` database table automatically |
+   | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`, `INITIAL_ADMIN_NAME` | Optional: creates the first administrator account idempotently during build |
+
+3. **Deploy**: Connect the GitHub repository in Vercel or run `vercel --prod`.
+   During the build, `scripts/vercel_build.py` applies Alembic migrations (`flask db upgrade`)
+   whenever `DATABASE_URL` or `POSTGRES_URL` is configured, and Vercel automatically routes
+   all requests to `api/index.py`.
+   `TRUSTED_PROXY_COUNT` defaults to `1` on Vercel so rate limiting and HTTPS headers see
+   the real client IP and scheme.
+
+---
+
+## Deploying on a traditional server (MySQL 8 + gunicorn)
+
+Every step below was exercised on a real MySQL 8.0.46 instance while building the
+project, including a full migrate → use → downgrade → re-migrate cycle.
 
 ## 1. What you need
 
 | Requirement | Notes |
 |---|---|
 | Python 3.12 | 3.11+ works; the Docker image uses 3.12 |
-| MySQL 8.0 | PostgreSQL is not supported by the current migrations |
+| PostgreSQL 15+ or MySQL 8.0 | Both are supported by the current migrations |
 | A domain and TLS | HTTPS is mandatory in production (`SESSION_COOKIE_SECURE=true`) |
 | A WSGI server | `gunicorn` on Linux, `waitress` on Windows; both are in `requirements.txt` |
 

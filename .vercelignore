@@ -1,0 +1,13 @@
+.env
+.git
+.venv
+venv
+instance
+.test-tmp
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc
+.mysql-data
+.mysql-run
+tests

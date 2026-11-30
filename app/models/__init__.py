@@ -15,11 +15,13 @@ from app.models.marketplace import (
     Review,
     Skill,
     Transaction,
+    UploadedFile,
     User,
 )
 
 __all__ = [
     "User", "FreelancerProfile", "ClientProfile", "Skill", "FreelancerSkill",
     "Portfolio", "Job", "JobApplication", "Project", "Message",
-    "Notification", "NotificationPreference", "EmailOutbox", "Review", "Transaction", "Report",
+    "Notification", "NotificationPreference", "EmailOutbox", "Review", "Transaction",
+    "UploadedFile", "Report",
 ]
