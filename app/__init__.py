@@ -61,6 +61,20 @@ def create_app(config_object=None, config_overrides=None):
     if proxy_count:
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxy_count, x_proto=proxy_count, x_host=proxy_count)
+    if os.environ.get("VERCEL"):
+        original_wsgi_app = app.wsgi_app
+
+        def restore_vercel_request_path(environ, start_response):
+            """Restore the public URL path before Flask performs route matching."""
+            path_info = environ.get("PATH_INFO", "")
+            if path_info == "/api/index":
+                environ["PATH_INFO"] = "/"
+            elif path_info.startswith("/api/index/"):
+                environ["PATH_INFO"] = path_info[len("/api/index"):]
+            environ["SCRIPT_NAME"] = ""
+            return original_wsgi_app(environ, start_response)
+
+        app.wsgi_app = restore_vercel_request_path
     upload_folder = app.config.get("UPLOAD_FOLDER") or ""
     if not upload_folder:
         upload_folder = os.path.join(app.instance_path, "uploads")

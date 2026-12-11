@@ -9,3 +9,6 @@ migrations/versions/__pycache__/
 .test-tmp/
 .mysql-data/
 .mysql-run/
+.vercel
+.env*
+.neon

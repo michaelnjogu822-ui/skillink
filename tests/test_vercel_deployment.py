@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 from sqlalchemy.schema import CreateTable
 
 import config
+from config import DevelopmentConfig
 from app import create_app
 from app.extensions import db
 from app.models import Portfolio, UploadedFile, User
@@ -35,7 +36,7 @@ class VercelConfigTests(unittest.TestCase):
         self.assertEqual(data["buildCommand"], "python3 scripts/vercel_build.py")
         self.assertEqual(
             data["rewrites"],
-            [{"source": "/(.*)", "destination": "/api/index"}],
+            [{"source": "/(.*)", "destination": "/api/index/$1"}],
         )
 
     def test_api_index_exports_wsgi_app_and_serves_health_and_favicon(self):
@@ -47,6 +48,19 @@ class VercelConfigTests(unittest.TestCase):
         self.assertEqual(favicon.status_code, 200)
         self.assertIn("image/svg+xml", favicon.content_type)
         favicon.close()
+
+    def test_vercel_internal_rewrite_prefix_is_restored(self):
+        with patch.dict(os.environ, {"VERCEL": "1"}, clear=False):
+            app = create_app(config_object=DevelopmentConfig, config_overrides={
+                "TESTING": True,
+                "SQLALCHEMY_DATABASE_URI": "sqlite://",
+                "SECRET_KEY": "test-secret",
+                "UPLOAD_BACKEND": "database",
+            })
+        with app.app_context():
+            db.create_all()
+        response = app.test_client().get("/api/index/health")
+        self.assertEqual(response.status_code, 200)
 
     def test_database_url_normalization_for_vercel_postgres(self):
         with patch.dict(
